@@ -1,0 +1,25 @@
+---
+import { fmtDate } from '../site';
+interface Props { posts: any[]; open?: boolean; filterable?: boolean; }
+const { posts, open = false, filterable = false } = Astro.props;
+---
+<ul class="rows">
+  {posts.map((p, i) => (
+    <li>
+      <details class="row" open={open && i === 0}>
+        <summary>
+          <span class="date">{fmtDate(p.data.date)}</span>
+          <span class="title">{p.data.title}</span>
+          <span class="pm" aria-hidden="true"></span>
+        </summary>
+        <div class="more">
+          <p>{p.data.description}</p>
+          <div class="meta-line">
+            <span><span class="k">Authors</span>Diljot</span>
+            <a class="btn" href={`/posts/${p.id}/`}>Read <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+      </details>
+    </li>
+  ))}
+</ul>

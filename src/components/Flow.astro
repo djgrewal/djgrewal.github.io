@@ -1,0 +1,63 @@
+---
+// Two-lane provenance diagram. rows = [{ title, steps: [{ icon, title, sub }] }]; the last row is the proposal.
+type Icon = 'camera' | 'keyboard' | 'manifest' | 'keylog' | 'file' | 'text' | 'viewer' | 'site';
+interface Step { icon: Icon; title: string; sub: string; }
+interface Row { title: string; steps: Step[]; }
+interface Props { rows: Row[]; label?: string; caption?: string; }
+const { rows, label = 'FIG. 2', caption } = Astro.props;
+const svg: Record<Icon, string> = {
+  camera: '<rect x="3" y="8" width="26" height="18" rx="4"/><circle cx="16" cy="17" r="5"/><path d="M11 8l2-3h6l2 3"/>',
+  keyboard: '<rect x="2" y="9" width="28" height="16" rx="3"/><path d="M7 14h2M12 14h2M17 14h2M23 14h2M7 19h18"/>',
+  manifest: '<path d="M8 3h11l6 6v20H8z"/><path d="M19 3v6h6"/><circle cx="16" cy="21" r="3.5"/><path d="M14.5 24.5l-1 4 2.5-1.5 2.5 1.5-1-4"/>',
+  keylog: '<rect x="3" y="6" width="9" height="7" rx="2"/><rect x="12" y="19" width="9" height="7" rx="2"/><path d="M12 9.5h5v10M21 22.5h4"/><circle cx="27" cy="22.5" r="2"/>',
+  file: '<path d="M8 3h11l6 6v20H8z"/><path d="M19 3v6h6"/><path d="M12 16h9M12 20h9M12 24h5"/>',
+  text: '<path d="M7 8h18M7 14h18M7 20h12"/><path d="M22 22l3 3 5-6"/>',
+  viewer: '<path d="M3 16s5-8 13-8 13 8 13 8-5 8-13 8S3 16 3 16z"/><circle cx="16" cy="16" r="4"/>',
+  site: '<rect x="3" y="5" width="26" height="22" rx="3"/><path d="M3 11h26M8 8h.01M12 8h.01"/><path d="M10 21l4 3 8-8"/>',
+};
+---
+<figure class="flow">
+  <p class="mono t">[ {label} ]</p>
+  {rows.map((r, ri) => (
+    <div class:list={['lane', ri === rows.length - 1 && 'ours']}>
+      <p class="mono rt">{r.title}</p>
+      <ol>
+        {r.steps.map((s) => (
+          <li>
+            <svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={svg[s.icon]} />
+            <span class="n">{s.title}</span>
+            <span class="d">{s.sub}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  ))}
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+<style>
+  .flow { --ink: #0a0a0a; --hair: #c9c9c9; --hl: #2177c7; background: #fff; color: var(--ink); margin: 0; border-radius: 22px; padding: 22px 26px 20px; display: grid; gap: 26px; }
+  .t { margin: 0; }
+  .rt { margin: 0 0 12px; opacity: .8; }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 30px; }
+  ol > li { margin: 0; }
+  li { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 14px 12px 14px; border: 1px solid var(--hair); border-radius: 14px; min-height: 118px; }
+  li svg { margin-bottom: 6px; opacity: .9; }
+  .n { font-size: 14px; font-weight: 500; line-height: 1.25; }
+  .d { font-size: 12px; line-height: 1.35; opacity: .75; }
+  /* arrow in the gap between cards */
+  li:not(:last-child)::after { content: ''; position: absolute; top: 50%; right: -26px; width: 22px; height: 1px; background: currentColor; opacity: .7; }
+  li:not(:last-child)::before { content: ''; position: absolute; top: calc(50% - 3px); right: -27px; width: 6px; height: 6px; border-top: 1px solid currentColor; border-right: 1px solid currentColor; transform: rotate(45deg); opacity: .7; }
+  /* the proposal row stands out */
+  .ours .rt { color: var(--hl); opacity: 1; }
+  .ours li { border-color: var(--hl); }
+  .ours li svg { color: var(--hl); opacity: 1; }
+  .ours li:not(:last-child)::after { background: var(--hl); opacity: 1; }
+  .ours li:not(:last-child)::before { border-color: var(--hl); opacity: 1; }
+  figcaption { font-size: 13px; opacity: .85; padding-top: 4px; }
+  @media (max-width: 680px) {
+    ol { grid-template-columns: 1fr; gap: 26px; }
+    li { min-height: 0; }
+    li:not(:last-child)::after { right: auto; left: 50%; top: auto; bottom: -22px; width: 1px; height: 18px; }
+    li:not(:last-child)::before { right: auto; left: calc(50% - 3px); top: auto; bottom: -23px; transform: rotate(135deg); }
+  }
+</style>

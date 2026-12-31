@@ -1,0 +1,226 @@
+---
+title: Enabling human-first spaces through hardware-verified content
+description: An argument, with a toy example, for keeping spaces human-first by checking how text was typed on a hardware-attested keyboard, not by guessing who wrote it.
+date: 2026-12-26
+topics: [Insaniyat, Project, Essay]
+kicker: Proposal
+lead: How can you know what is important if you do not know what is real?
+theme: blue
+headerLabel: insaniyat
+---
+import Callout from '../../components/Callout.astro';
+import Deeper from '../../components/Deeper.astro';
+import Stat from '../../components/Stat.astro';
+import Waffle from '../../components/Waffle.astro';
+import Flow from '../../components/Flow.astro';
+import Demo from '../../components/Demo.astro';
+
+<Callout label="TL;DR" solid>
+**The idea:** let keyboards sign what is typed, the way some cameras already sign photos, so a website can check that text was typed on genuine hardware and see how it was edited.
+
+**Why:** the usual answer is to detect AI-generated text, and detectors guess while watermarks are opt-in, so both lose a race against models that learn. Hardware is the one thing software cannot fake by getting smarter.
+</Callout>
+
+## Nobody can tell any more
+
+AI-generated content has already begun to dominate the internet, and it is becoming harder and harder to tell what is synthetic and what was made by people.
+
+We are still in the infancy of AI, but as it matures, human-made content will become a needle in a haystack, undermining the weight of anything you read. Synthetic content is already used to manipulate people, from swaying elections [1] to cloned voices [2] and fake news bulletins [3]. Without a way to check where content came from, cases like these will only get worse.
+
+<Waffle
+  unit="1 square = 1%"
+  views={[
+    { name: 'Evidence', panels: [
+      { big: '50%', refs: '[4]', note: 'Graphite, first quarter of 2026: new English articles judged mostly AI-written, averaged across three AI-text detectors. An estimate, not a count, and roughly flat since early 2025.', label: 'of new English articles were mostly AI-written in early 2026', segs: [{ n: 50, kind: 'a', name: 'mostly AI-written' }, { n: 50, kind: 'b', name: 'other' }] },
+      { big: '59%', refs: '[5]', note: "Kapwing's 2026 test of the feed shown to a brand-new TikTok account. Kapwing sells video tools and judged AI slop by hand.", label: 'of videos shown to a brand-new TikTok account were AI slop', segs: [{ n: 59, kind: 'a', name: 'AI slop' }, { n: 41, kind: 'b', name: 'other' }] },
+      { big: '21%', refs: '[6]', note: 'ICLR 2026: 75,800 reviews screened by Pangram, a company that sells AI detection. Detectors can flag AI-polished human reviews as fully AI-written, so this may overstate.', label: 'of ICLR 2026 peer reviews were flagged as fully AI-written', segs: [{ n: 21, kind: 'a', name: 'flagged as AI-written' }, { n: 79, kind: 'b', name: 'other' }] },
+      { big: '53%', refs: '[7]', note: 'Pew Research, 2025 survey of US adults.', label: 'of US adults are not confident they can discern AI content', segs: [{ n: 53, kind: 'c', name: 'not confident' }, { n: 47, kind: 'b', name: 'confident or unsure' }] },
+    ] },
+  ]}
+/>
+
+
+People care: in Pew Research's 2025 survey of US adults, 76% said it is important to know whether content was made by AI or by people [7].
+
+AI-generated content covers images, audio, video and text, and each will need its own answer. From here on this post focuses on text, which is most of what people read and write online, and the case where I can make the argument most clearly.
+
+
+### AI detectors are guessing machines, and lag behind forgery
+
+Today's answer is to detect synthetically generated text, in one of two ways: watermarking and classification.
+
+Watermarking, such as Google's SynthID-Text [8], hides statistical signals in what models write. It is opt-in, so the people who most want to pass AI text off as human will not use it, and paraphrasing can substantially weaken it [9].
+
+Detection trains classifiers to guess whether finished text reads like it was machine-generated. They get honest people wrong: one widely cited study found that detectors flagged more than 60% of essays by non-native English writers as AI-written [10]. And every time detectors improve, the models they chase improve too. One side gets to train against the other.
+
+### Detecting humans through behaviour can be forged too
+
+Instead of detecting AI-generated text, the obvious flip is to mark human writing. Almost all attempts to do so lean on detecting human behaviour: how fast you type, where you pause [11][12]. That is weak for the same reason as the AI detectors: if a classifier can learn what human typing looks like, a generator can learn to fake it. It has already happened too: a 2026 preprint reports timing forgeries classified as human at least 99.8% of the time [13].
+
+<Deeper label="How solid are these numbers?">
+
+These numbers are estimates, and the measurements behind them are imperfect. Graphite's figure averages three AI-text detectors, which can be wrong in both directions, and it has stayed near half since early 2025. Several of the other figures come from companies that sell the thing being measured, so each reference's note says who produced it.
+
+<Stat value="61%">
+**61%** of TOEFL essays by non-native English writers were classified as AI-generated by the detectors tested in one study [10].
+</Stat>
+
+The detector study used a small sample and some vendors dispute it, but its direction matches what teachers report. Watermarks can be weakened by paraphrasing and back-translation [9]. The timing-forgery result is a single preprint, so treat it as early evidence.
+
+</Deeper>
+
+## The proposal: let hardware attest the content it produces
+
+### Hardware is the barrier that AI cannot get around
+
+Humans have to use hardware at the interface to the digital world: a keyboard, a mouse, a camera. Language models do not. That is the natural bottleneck. A rhythm can be learned. A signature from a key that software cannot reach cannot be imitated by getting smarter.
+
+In our text example, a keyboard would hold a secret key and sign every key press. A website could then check the signatures and see how the text was made.
+
+Phones and laptops already contain these keys, in a secure chip the operating system cannot read. What is missing is the process of using them to sign what is typed.
+
+Text is the most common form of AI-generated content, so I focus on keyboards. The same idea should extend to other input devices. Through computer use, agents can already move a mouse and click, so a mouse, pen or touch equivalent could sign discrete events such as clicks and strokes.
+
+
+### Try a toy example
+
+Here is a low-fidelity version of the idea running. The "keyboard" is a software key in your browser, so nothing here is protected by real secure hardware, and I have only tried the attacks I thought of. It shows that the idea fits in a small protocol and runs end to end. Type, paste, edit, and watch the report.
+
+<Demo />
+
+
+### What a real keyboard records
+
+1. The website issues a fresh challenge when someone starts writing.
+2. The keyboard's secure chip signs each key press into a hash-linked log. No timing is recorded, so there is no rhythm to learn, leak or imitate.
+3. The text travels with its record. A paste is marked as a paste, and text copied from another verified place gets a new ID that points back to the original, flagged as copied.
+4. The website checks the signatures, replays the log against the final text, and reports which characters were typed, which were pasted, and where pasted parts came from.
+
+<Callout label="What it does not prove">
+The record shows how the characters were produced. It does not show who thought of the words. If someone has an AI write an essay and types it out by hand, the keyboard will honestly report that every character was typed. This is a barrier that makes cheating cost something every time, not a verdict on who wrote what.
+</Callout>
+
+
+### The equivalent of C2PA, for text
+
+Hardware-backed provenance already exists for pictures through [C2PA](https://c2pa.org), an open standard for attaching a signed history to a file [14]. A camera signs a record of what it captured. Each later edit adds a signed note pointing back to the one before, so a verifier can follow the whole chain. Two properties matter here. The signature shows who made the claims, not that they are true, so trust comes from the signer being a device you have reason to believe. And a file with no credentials is merely unlabelled, not accused. Text can work the same way, with a keyboard in place of the camera. This complements what exists: C2PA covers images, and this adds a record for text.
+
+A note on a neighbouring effort: digital identity wallets, which the EU is building and which use zero-knowledge proofs to show things like "over 18" without revealing more [15], answer a different question. They say something about the person; this says something about the text. They could be used together, and neither needs the other.
+
+<Flow
+  rows={[
+    { title: 'Photos, C2PA today', steps: [
+      { icon: 'camera', title: 'Camera', sub: 'holds a signing key' },
+      { icon: 'manifest', title: 'Signed manifest', sub: 'claims plus a hash of the file' },
+      { icon: 'file', title: 'Image file', sub: 'carries its credentials' },
+      { icon: 'viewer', title: 'Viewer', sub: 'checks the chain' },
+    ] },
+    { title: 'Text, this idea', steps: [
+      { icon: 'keyboard', title: 'Keyboard', sub: 'holds a signing key' },
+      { icon: 'keylog', title: 'Signed key log', sub: 'every press, no timing' },
+      { icon: 'text', title: 'Text and record', sub: 'pastes and copies marked' },
+      { icon: 'site', title: 'Website', sub: 'replays the log, checks signatures' },
+    ] },
+  ]}
+  caption="Same shape, different source: the device signs what it produced, and the verifier checks the signature and the history."
+/>
+
+<Deeper label="What hardware already attests, and why it is not enough">
+
+Secure hardware that vouches for what it did is not new, but none of it signs typing.
+
+- **Phone secure hardware.** Apple's App Attest keeps a key in the Secure Enclave and attests the app's identity [16]. Android key attestation gives a certificate chain that says whether the key sits in software, a trusted environment, or the StrongBox chip, and should be checked on a server [17].
+- **A trusted screen.** Android Protected Confirmation signs a user's approval from an isolated interface, even if Android is compromised. It is the closest existing thing to hardware vouching for a human act, but it covers short confirmations, not typing, and only some devices have it [18].
+- **Passkeys and security keys.** WebAuthn attestation shows a key really came from genuine hardware. It proves a person touched an authenticator at sign-in, and says nothing about what they typed next [19].
+- **Device tokens and earlier attempts.** Private Access Tokens show a request comes from a genuine device [20]. Not-a-Bot (2009) used a trusted chip to certify recent keyboard and mouse activity [21]. Web Environment Integrity tried device attestation for the web and was dropped [22]. A granted 2026 patent describes a keyboard that signs each key press [23].
+- **What this adds up to.** The trust machinery exists, but each mechanism attests a device, an app or a person at one moment. A perfectly attested app can still receive text from an input method, an accessibility service or a paste. The missing piece is a signer at the input device. A hardware keyboard can be that signer, reusing the verifier side that is already deployed. Phones would need operating-system support for a trusted input path, which is later work.
+
+</Deeper>
+
+## Where it matters most
+
+### Spaces that should be human
+
+- **Social media and forums.** Social networks, messaging, review sites or forums where every post carries a record of how it was produced. The community chooses the policy: verified-only, or a visible mark beside verified posts, giving users more confidence in what they read.
+- **Exams, witnessing and consultations.** Coursework and remote exams, statements typed live for witnessing, public consultations and petitions where one person should mean one comment.
+- **Account abuse.** Sign-up spam, fake reviews and credential stuffing all rely on cheap automation, and attested input is a stronger gate than puzzles that AI now solves.
+- **Injected keystrokes.** USB attack devices and malware can inject keystrokes that look like an ordinary keyboard, and current defences lean on timing heuristics. A signed key path could tell the two apart, but only with enrolled, vendor-certified keys.
+
+### Keeping agents in check
+
+Agents now read untrusted content and act on it, which creates two separate problems.
+
+**Agents reading hostile text.** An attacker plants instructions in a page, email or document that an agent will read, and the model may follow them [24]. Signed input gives the agent a way to tell where an instruction came from. Text typed on a verified keyboard carries a record saying so, and anything fetched or pasted does not. A harness can treat verified-typed text as the user's instruction and everything else as data, without asking the model to judge good text from bad.
+
+**Agents acting where they should not.** Confirmation prompts are only clicks and key presses, and software can produce those. An agent can pass itself off as a person to a site, or approve its own request. Spaces and sensitive actions such as payments or deployments can instead demand a fresh challenge that only verified hardware can answer. An agent running on the computer cannot sign it, however thoroughly it has been fooled. Phones have a version of this in hardware-backed confirmation [18], and security keys do it for login [19].
+
+This is my hypothesis for where the idea could matter most, and my least-tested one.
+
+## Questions you might ask
+
+Each answer is short. Where an answer is incomplete, it says so.
+
+### Can't someone just retype AI text?
+
+Yes. The record will say every character was typed. What it keeps is that retyping costs a person's time on every character, and the record still shows pastes, copies and edit structure. This still acts as a significant bottleneck, reducing what AI-generated output can achieve by forcing a human into the loop.
+
+### What about farms of agents driving real keyboards?
+
+An attacker can build the equivalent of a click farm: rows of real keyboards, each driven by a motor or a microcontroller, each signing honestly. It would work, but at a very real cost: devices, space, wiring, and a rig that still types at physical speed. Software copies for almost nothing; hardware does not. A signed record also gives defenders a stable device key to rate-limit and revoke when a farm is found.
+
+### Is this DRM for the web?
+
+Google's Web Environment Integrity proposal was dropped in 2023 after that criticism, because sites could refuse users by browser or platform [22]. Here, verification is per space and opt-in, and unverified is a label, not a ban. There is no browser or operating-system attestation, the standard should be open, and no single vendor decides which keyboards count.
+
+### Who decides which keyboards are trusted?
+
+It is an open problem. C2PA has the same problem, and its criticisms still apply. For Apple and Android phones the answer is clearer, but deciding who counts as a trusted producer of hardware is subjective and hard to solve.
+
+### What about people who do not use a keyboard?
+
+Dictation, eye tracking and alternative communication devices do not look or behave like traditional keyboards. But each of them still needs a hardware interface, whether a switch, a tracker, a braille display or a microphone. So the same attestation approach applies: the device carries its own key and signs what it produces.
+
+### Doesn't every post get heavier?
+
+Yes, considerably. However, compared to the amount of content that is and will be generated synthetically, the extra cost of recording such metadata for human text is small.
+
+## Why I think this is worth pursuing
+
+Detection of AI will perpetually be stuck in a cat-and-mouse race, and behavioural marks of people can be learned. The one defence that does not depend on a model failing to improve is a secret held in hardware, so I think that is where the barrier for human-first spaces should sit. The idea is not novel. Cameras already sign photos, passkeys already prove a device, and identity wallets are being built on similar device-backed trust. What does not yet exist is a signer at the input device and a record of how text came to be.
+
+What I have shown is a proposal for proving how characters were produced, not who composed them. A toy example shows the basic premise, not that it is secure, and the hard parts remain open: protecting keys in a real keyboard, applications and adoption.
+
+Even so, I feel this is an avenue worth exploring. It targets a real and growing problem, it fits alongside provenance work that already exists, and its weak points are the kind that can be tested.
+
+<Deeper kicker="Sources" prominent label="Show all 24 references">
+
+<div class="sources">
+
+1. PBS NewsHour, "Top court annuls Romania's first round of presidential voting" (December 2024). [pbs.org](https://www.pbs.org/newshour/world/top-court-annuls-romanias-first-round-of-presidential-voting)
+2. Federal Communications Commission, "FCC issues $6M fine for NH robocalls" (2024). [fcc.gov](https://www.fcc.gov/document/fcc-issues-6m-fine-nh-robocalls)
+3. The Irish Times, "Meta removes AI video purporting to show Catherine Connolly quitting presidential race" (22 October 2025). [irishtimes.com](https://www.irishtimes.com/politics/2025/10/22/meta-removes-ai-video-purporting-to-show-catherine-connolly-quitting-presidential-race)
+4. Graphite, "More articles are now created by AI than humans" (2025). [graphite.io](https://graphite.io/five-percent/more-articles-are-now-created-by-ai-than-humans) Update: Axios, "AI hasn't overtaken human writers online" (May 2026), [axios.com](https://axios.com/2026/05/15/human-vs-ai-written-articles).
+5. The Next Web, "Nearly 60% of TikTok videos shown to new users are AI slop, study finds" (June 2026), reporting a Kapwing study. [thenextweb.com](https://thenextweb.com/news/tiktok-ai-slop-59-percent-new-users-kapwing-study)
+6. Plagiarism Today, "AI conference overrun with AI peer review" (December 2025), reporting Pangram Labs' analysis of 75,800 ICLR 2026 reviews. [plagiarismtoday.com](https://www.plagiarismtoday.com/2025/12/04/ai-conference-overrun-with-ai-peer-review/)
+7. Pew Research Center, "How Americans view AI and its impact on people and society" (September 2025). [pewresearch.org](https://www.pewresearch.org/science/2025/09/17/how-americans-view-ai-and-its-impact-on-people-and-society/)
+8. Dathathri et al., "Scalable watermarking for identifying large language model outputs", Nature 634 (2024). [nature.com](https://www.nature.com/articles/s41586-024-08025-4)
+9. "Robustness assessment and enhancement of text watermarking for Google's SynthID", [arXiv:2508.20228](https://arxiv.org/abs/2508.20228).
+10. Liang et al., "GPT detectors are biased against non-native English writers" (2023), [arXiv:2304.02819](https://arxiv.org/abs/2304.02819).
+11. Mehta et al., "Detecting LLM-Assisted Academic Dishonesty using Keystroke Dynamics" (2025), [arXiv:2511.12468](https://arxiv.org/abs/2511.12468).
+12. "Keystroke Dynamics Against Academic Dishonesty in the Age of LLMs" (2024), [arXiv:2406.15335](https://arxiv.org/abs/2406.15335).
+13. Condrey, "On the insecurity of keystroke-based AI authorship detection", [arXiv:2601.17280](https://arxiv.org/abs/2601.17280) (preprint).
+14. C2PA Technical Specification, [c2pa.org](https://c2pa.org).
+15. European Commission, "EUDI Wallet toolbox" (architecture and reference framework; age-verification blueprint, July 2025), [digital-strategy.ec.europa.eu](https://digital-strategy.ec.europa.eu/en/policies/eudi-wallet-toolbox).
+16. Apple, "Establishing your app's integrity" (App Attest, DeviceCheck), [developer.apple.com](https://developer.apple.com/documentation/devicecheck/establishing-your-app-s-integrity); WWDC21 session 10244.
+17. Android, "Verify hardware-backed key pairs with key attestation", [developer.android.com](https://developer.android.com/privacy-and-security/security-key-attestation).
+18. Android Open Source Project, "Android Protected Confirmation", [source.android.com](https://source.android.com/docs/security/features/protected-confirmation).
+19. W3C, "Web Authentication: An API for accessing Public Key Credentials", [w3.org](https://www.w3.org/TR/webauthn-3/).
+20. Privacy Pass, [RFC 9578](https://www.rfc-editor.org/rfc/rfc9578); Apple and Cloudflare Private Access Tokens.
+21. Gummadi et al., "Not-a-Bot: improving service availability in the face of botnet attacks", NSDI 2009. [usenix.org](https://www.usenix.org/legacy/event/nsdi09/tech/full_papers/gummadi/gummadi_html/)
+22. The Register, "Google abandons Web Environment Integrity API proposal" (November 2023). [theregister.com](https://www.theregister.com/2023/11/02/google_abandons_web_environment_integrity)
+23. US patent 12609814 B2 (Lenovo), "Hardware-integrated cryptographic signing and encryption for human interface device actions" (granted 2026). [uspto.gov](https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/12609814)
+24. Greshake et al., "Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection", [arXiv:2302.12173](https://arxiv.org/abs/2302.12173).
+
+</div>
+
+</Deeper>

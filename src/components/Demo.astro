@@ -1,0 +1,109 @@
+---
+// Inline Insaniyat demo. TEST TIER, entirely in the browser: the "keyboard" is a
+// software key, and the "site" that issues the challenge and verifies the record
+// is this same page. It exercises the protocol; it proves nothing about hardware.
+---
+<section class="demo" data-demo>
+  <p class="mono tier">[ TOY EXAMPLE ]</p>
+  <p class="note">The “keyboard” here is a software key that signs this page’s own key events, and the page also plays the website that checks them. Nothing is hardware-protected. It exercises the whole pipeline: signed key log, host provenance claim, verification. It shows how text was produced, never who wrote it.</p>
+  <div class="field">
+    <div class="prov" data-prov aria-hidden="true"></div>
+    <textarea data-field rows="5" placeholder="Type here. Then try paste, cut, copy, delete and drag." aria-label="Toy example text box"></textarea>
+  </div>
+  <div class="bar">
+    <button data-submit type="button">Verify</button>
+    <button data-reset type="button" class="ghost">New session</button>
+    <span data-status class="mono st">loading…</span>
+  </div>
+  <p class="legend mono"><span class="T">typed on keyboard</span><span class="C">copied</span><span class="M">composed by the platform</span><span class="U">pasted, origin unknown</span></p>
+  <div data-summary class="sum"></div>
+  <details class="rep"><summary class="mono">Full report</summary><pre data-report>nothing verified yet</pre></details>
+</section>
+
+<script>
+  import { createWorld, VirtualKeyboard, buildSubmissionObject, encodeSubmission } from '../vendor/insaniyat/index.js';
+  import { attachField, DomKeyTransport } from '../vendor/insaniyat/client/dom.js';
+
+  const root = document.querySelector<HTMLElement>('[data-demo]')!;
+  const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+  const field = $('[data-field]') as HTMLTextAreaElement;
+  const status = $('[data-status]');
+  const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+
+  let world: any, kb: any, binder: any, challenge: any;
+  // Demo only: this page is both the keyboard and the website, so let the challenge be checked more than once.
+  // A real site consumes a challenge on first use (the library enforces that and tests it).
+  const peekOnly = { peek: (id: any) => world.challenges.peek(id), consume: (id: any) => world.challenges.peek(id) };
+  const site = location.host;
+
+  async function newSession() {
+    if (binder) binder.detach();
+    field.value = ''; $('[data-prov]').textContent = '';
+    status.textContent = 'starting a session…';
+    kb = await world.newKeyboard({ subject: 'browser-software-test-keyboard' });
+    challenge = await world.challenges.issue({ site, field: 'comment' });
+    await kb.start(challenge);
+    const transport = new DomKeyTransport(field, kb);
+    binder = attachField(field, { transport, abortOnWindowBlur: false, onChange: render });
+    render(binder);
+  }
+
+  function render(b: any) {
+    const el = $('[data-prov]'); el.textContent = '';
+    let run: any = null;
+    const n: Record<string, number> = { T: 0, C: 0, M: 0, U: 0 };
+    for (const c of b.tr.chars) {
+      if (!run || run.k !== c.kind) { run = { k: c.kind, s: document.createElement('span') }; run.s.className = c.kind; el.appendChild(run.s); }
+      run.s.textContent += c.ch; n[c.kind] = (n[c.kind] || 0) + 1;
+    }
+    if (field.value.endsWith('\n')) el.append(' ');   // keep the mirror as tall as the box when the text ends in a newline
+    el.scrollTop = field.scrollTop;
+    status.textContent = b.ended
+      ? `session ended: ${b.ended}. Start a new one.`
+      : `live · ${kb.log.length} signed key events · typed ${n.T} · copied ${n.C} · composed ${n.M} · unknown ${n.U}`;
+  }
+
+  $('[data-submit]').onclick = async () => {
+    if (binder.ended) { status.textContent = 'session ended; start a new one'; return; }
+    const text = field.value;
+    const final = await kb.finish();   // signs what has been typed so far
+    kb.active = true; kb.finished = false;   // demo only: keep the session open so you can carry on typing and verify again
+    const obj = buildSubmissionObject({ keyboard: kb, final, tracker: binder.tr, cid: challenge.id });
+    const bytes = encodeSubmission(obj);
+    const { verifySubmission } = await import('../vendor/insaniyat/index.js');
+    const r = await verifySubmission(bytes, world.verifyOpts({ text, expect: { site, field: 'comment' }, challenges: peekOnly }));
+    const w = (r.warnings || []).filter((x: any) => x.level !== 'info').map((x: any) => `<div class="w-${esc(x.level)}">${esc(x.message)}</div>`).join('');
+    $('[data-summary]').innerHTML = r.ok
+      ? `<div class="ok"><b>Accepted.</b> Typed ${r.counts['device-typed']} · copied ${r.counts.copied} · composed ${r.counts['platform-composed']} · unknown origin ${r.counts['unknown-origin']}</div>${w}`
+      : `<div class="bad"><b>Rejected:</b> ${esc(r.errors[0].code)}: ${esc(r.errors[0].message)}</div>`;
+    $('[data-report]').textContent = JSON.stringify(r, (k, v) => (k === 'positions' ? undefined : v), 2);
+    render(binder);   // back to the live status line; the text and its highlighting stay as they are
+  };
+  $('[data-reset]').onclick = () => newSession();
+  field.addEventListener('scroll', () => { $('[data-prov]').scrollTop = field.scrollTop; });
+
+  (async () => { world = await createWorld(); await newSession(); })()
+    .catch((e) => { status.textContent = 'error: ' + e.message; console.error(e); });
+</script>
+
+<style is:global>
+  .demo { background: #fff; color: #0a0a0a; border-radius: 22px; padding: 24px 26px; }
+  .tier { margin: 0 0 8px; } .note { font-size: 14px !important; line-height: 1.55; margin: 0 0 14px; }
+  .field { position: relative; background: #fff; border-radius: 12px; }
+  .field textarea { position: relative; z-index: 1; display: block; box-sizing: border-box; width: 100%; font: 15px/1.5 var(--mono); border: 1px solid #0a0a0a; border-radius: 12px; padding: 12px; resize: vertical; background: transparent; color: #0a0a0a; scrollbar-gutter: stable; }
+  .field .prov { position: absolute; inset: 0; z-index: 0; box-sizing: border-box; overflow: hidden; border: 1px solid transparent; border-radius: 12px; padding: 12px; font: 15px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; color: transparent; pointer-events: none; scrollbar-gutter: stable; }
+  .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+  button { font: 400 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; background: #0a0a0a; color: #fff; border: 1px solid #0a0a0a; border-radius: 10px; padding: 10px 16px; cursor: pointer; }
+  button.ghost { background: #fff; color: #0a0a0a; }
+  .st { font-size: 11px !important; opacity: .75; }
+  .legend { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; font-size: 11px !important; }
+  .legend span { padding: 3px 9px 3px 8px; border: 1px solid #c9c9c9; border-radius: 6px; display: inline-flex; align-items: center; gap: 8px; }
+  .legend span { background: var(--c); border-color: transparent; }
+  .legend .T { --c: #d6f5d6; } .legend .C { --c: #d6e6ff; } .legend .M { --c: #ffe9b8; } .legend .U { --c: #ffd0d0; }
+  .prov .T, .prov .C, .prov .M, .prov .U { background: var(--c); }
+  .prov .T { --c: #d6f5d6; } .prov .C { --c: #d6e6ff; } .prov .M { --c: #ffe9b8; } .prov .U { --c: #ffd0d0; }
+  .sum { font-size: 14px; margin-top: 12px; } .sum div { margin-top: 6px; }
+  .ok { color: #116611; } .bad { color: #a11; } .w-strong { color: #a11; } .w-moderate { color: #a60; } .w-info { color: #555; }
+  .rep { margin-top: 12px; } .rep summary { cursor: pointer; font-size: 11px; }
+  pre { background: #f6f6f6; padding: 10px; border-radius: 10px; overflow: auto; font-size: 12px; max-height: 320px; }
+</style>

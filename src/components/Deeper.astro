@@ -1,0 +1,42 @@
+---
+// A collapsed "go deeper" block for detail that would slow the main argument down.
+// Native <details>: works without JavaScript, and find-in-page opens it.
+interface Props { label: string; kicker?: string; prominent?: boolean; }
+const { label, kicker = 'Go deeper', prominent = false } = Astro.props;
+---
+<details class:list={['deeper', prominent && 'prominent']}>
+  <summary><span class="k mono">[ {kicker} ]</span><span class="t">{label}</span><span class="pm" aria-hidden="true"></span></summary>
+  <div class="dbody"><slot /></div>
+</details>
+<style>
+  .deeper { margin: 26px 0; border-top: 1px solid var(--line); }
+  summary { display: grid; grid-template-columns: auto 1fr 24px; gap: 16px; align-items: baseline; padding: 14px 0; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  .k { opacity: .75; white-space: nowrap; }
+  .t { font-size: 17px; font-weight: 500; letter-spacing: -.005em; }
+  .pm { justify-self: end; }
+  .pm::before { content: '+'; font-size: 20px; line-height: 1; }
+  details[open] .pm::before { content: '\2013'; }
+  summary:hover .t { text-decoration: underline; text-underline-offset: 4px; }
+  summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .prominent { margin-top: 56px; }
+  .prominent summary { padding: 20px 0; }
+  .prominent .k { font-size: 20px; letter-spacing: .06em; opacity: 1; color: var(--accent); }
+  .prominent .t { font-size: 20px; }
+  .prominent .pm::before { font-size: 26px; color: var(--accent); }
+  .dbody { padding: 2px 0 20px; }
+  .dbody > :global(:first-child) { margin-top: 0; }
+  .dbody :global(.sources) { margin: 0; padding: 0; border: 0; }
+  @media (max-width: 600px) { summary { grid-template-columns: 1fr 24px; } .k { grid-column: 1 / -1; } }
+</style>
+<script>
+  // A link to something inside a closed block opens it, and printing shows everything.
+  const openAround = (el: Element | null) => {
+    let d = el?.closest('details') ?? null;
+    while (d) { d.open = true; d = d.parentElement?.closest('details') ?? null; }
+  };
+  const fromHash = () => { if (location.hash.length > 1) openAround(document.getElementById(decodeURIComponent(location.hash.slice(1)))); };
+  fromHash();
+  addEventListener('hashchange', fromHash);
+  addEventListener('beforeprint', () => document.querySelectorAll<HTMLDetailsElement>('details.deeper').forEach((d) => { d.open = true; }));
+</script>

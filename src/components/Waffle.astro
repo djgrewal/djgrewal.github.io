@@ -1,0 +1,97 @@
+---
+// One figure, several views. Left: a selector. Right: the unit chart for the chosen view
+// (a 10 x 10 grid of squares per panel, one square per 1%). Without JavaScript the first view shows.
+interface Seg { n: number; kind: 'a' | 'b' | 'c'; name: string; }
+interface Panel { big: string; label: string; segs: Seg[]; refs?: string; note?: string; }
+interface View { name: string; panels: Panel[]; caption?: string; }
+interface Props { views: View[]; label?: string; unit?: string; }
+const { views, label = 'FIG. 1', unit } = Astro.props;
+const cells = (p: Panel) => p.segs.flatMap((s) => Array.from({ length: s.n }, () => s.kind));
+---
+<figure class="waffle" data-waffle>
+  <p class="mono t">[ {label} ]{unit && <span class="unit"> {unit}</span>}</p>
+  <div class="body">
+    <div class="sel" role="tablist" hidden={views.length < 2}>
+      {views.map((v, i) => (
+        <button type="button" role="tab" id={`wf-${label.replace(/\W+/g, '')}-${i}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-i={i}>
+          {v.name}
+        </button>
+      ))}
+    </div>
+    <div class="views">
+      {views.map((v, i) => (
+        <div class="view" role="tabpanel" data-i={i} hidden={i !== 0}>
+          <div class="panels" style={`--n:${v.panels.length}`}>
+            {v.panels.map((p) => (
+              <div class="panel">
+                <p class:list={['big', p.segs[0].kind]}>{p.big}{p.refs && <span class="refs mono" data-note={p.note}>{p.refs}</span>}</p>
+                <p class="lab">{p.label}</p>
+                <div class="grid" role="img" aria-label={`${p.big} ${p.label}. ` + p.segs.map((s) => `${s.n} ${s.name}`).join(', ')}>
+                  {cells(p).map((k) => <i class={k}></i>)}
+                </div>
+                <ul class="key mono">
+                  {p.segs.map((s) => <li><i class={s.kind}></i>{s.name}</li>)}
+                </ul>
+              </div>
+            ))}
+          </div>
+          {v.caption && <figcaption>{v.caption}</figcaption>}
+        </div>
+      ))}
+    </div>
+  </div>
+</figure>
+<script>
+  document.querySelectorAll<HTMLElement>('[data-waffle]').forEach((fig) => {
+    const tabs = [...fig.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+    const views = [...fig.querySelectorAll<HTMLElement>('.view')];
+    const pick = (i: number, focus = false) => {
+      tabs.forEach((t, n) => { t.setAttribute('aria-selected', String(n === i)); t.tabIndex = n === i ? 0 : -1; });
+      views.forEach((v, n) => { v.hidden = n !== i; });
+      if (focus) tabs[i].focus();
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => pick(i));
+      t.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); pick((i + 1) % tabs.length, true); }
+        if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); pick((i + tabs.length - 1) % tabs.length, true); }
+      });
+    });
+  });
+</script>
+<style>
+  .waffle { --ink: #0a0a0a; --hl: #2177c7; --soft: #dcdcdc; margin: 0; background: #fff; color: var(--ink); border-radius: 22px; padding: 22px 26px; display: grid; gap: 18px; }
+  .t { margin: 0; }
+  .unit { opacity: .55; font-size: 11px; }
+  .refs { font-size: 12px; font-weight: 400; letter-spacing: 0; margin-left: 8px; vertical-align: top; position: relative; top: 2px; line-height: 1; }
+  .body { display: grid; gap: 20px; }
+  .sel[hidden] { display: none; }
+  .sel { display: flex; gap: 6px; border-bottom: 1px solid var(--soft); }
+  .sel button { all: unset; box-sizing: border-box; cursor: pointer; padding: 8px 14px 10px; font-size: 15px; font-weight: 500; color: var(--ink); opacity: .55; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+  .sel button:hover { opacity: 1; }
+  .sel button:focus-visible { outline: 2px solid var(--hl); outline-offset: 2px; }
+  .sel button[aria-selected='true'] { opacity: 1; color: var(--hl); border-bottom-color: var(--hl); }
+  .view[hidden] { display: none; }
+  .panels { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 16px; }
+  .big { margin: 0; font-size: clamp(28px, 4vw, 38px); line-height: 1; font-weight: 500; letter-spacing: -.03em; }
+  .big.a { color: var(--hl); }
+  .lab { margin: 6px 0 12px; font-size: 12px !important; line-height: 1.35; min-height: 3.1em; }
+  .grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+  .grid i, .key i { display: block; aspect-ratio: 1; border-radius: 2px; }
+  i.a { background: var(--hl); }
+  i.b { background: var(--soft); }
+  i.c { background: var(--ink); }
+  .key { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; font-size: 10px; }
+  .key li { display: inline-flex; align-items: center; gap: 6px; margin: 0 !important; font-size: 10px !important; }
+  .key i { width: 9px; height: 9px; aspect-ratio: auto; }
+  figcaption { margin-top: 16px; font-size: 12px; line-height: 1.45; opacity: .8; }
+  .waffle :global(a) { color: var(--hl); }
+  @media (max-width: 900px) {
+    .panels { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 560px) {
+    .panels { grid-template-columns: 1fr; }
+    .panel { max-width: 320px; }
+    .lab { min-height: 0; }
+  }
+</style>

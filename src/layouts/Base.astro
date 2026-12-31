@@ -1,0 +1,32 @@
+---
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Gradient from '../components/Gradient.astro';
+import { SITE } from '../site';
+interface Props { title: string; description?: string; theme?: 'light' | 'blue'; sub?: string; header?: 'sticky' | 'band' | 'none'; noFooter?: boolean; }
+const { title, description = 'Diljot: physics AI, engineering and other things.', theme = 'light', sub, header = 'sticky', noFooter } = Astro.props;
+const full = title === SITE.name ? title : `${title} | ${SITE.name}`;
+---
+<!doctype html>
+<html lang="en-GB" data-theme={theme}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{full}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={full} />
+    <meta property="og:description" content={description} />
+    <meta name="theme-color" content={theme === 'blue' ? '#2177c7' : '#ffffff'} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="alternate" type="application/rss+xml" title="diljot" href="/rss.xml" />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+  </head>
+  <body>
+    {header === 'sticky' && <Header sub={sub} mode="sticky" />}
+    {header === 'band' && <div class="hdr-band"><Gradient band /><Header sub={sub} mode="overlay" /></div>}
+    <slot />
+    {!noFooter && <footer class="foot"><p class="mono">diljot.co.uk</p></footer>}
+  </body>
+</html>

@@ -1,0 +1,73 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE } from '../site';
+---
+<Base title="About" header="band" description="About Diljot: senior data scientist at PhysicsX working on physics AI, with a background in mechanical engineering and computer vision.">
+  <div class="about-wrap">
+  <h1 class="page-title">About</h1>
+  <div class="cols about-cols">
+    <aside>
+      <p class="label">Elsewhere</p>
+      <ul class="rail-links">
+        <li><a href={SITE.github}>GitHub ↗</a></li>
+        <li><a href={SITE.linkedin}>LinkedIn ↗</a></li>
+        <li><a href={`mailto:${SITE.email}`}>Email ↗</a></li>
+      </ul>
+    </aside>
+    <div class="body">
+      <p>I'm a senior data scientist at PhysicsX, working on physics AI. I was an early joiner there. My background is in mechanical engineering and computer vision, and I'm interested in hard problems at the frontier of scientific machine learning.</p>
+      <h2 class="label">Experience</h2>
+      <div class="job"><div class="when mono">Jul 2022 – now</div><div><h3>Senior Data Scientist, PhysicsX</h3><p>Joined early as a data scientist.</p></div></div>
+      <ul class="hl">
+        <li><b>Product.</b> Built the ML capabilties underpinning the PX platform, from geometry processing to modelling to data visualisation.</li>
+        <li><b>Modelling.</b> Built the first model used at PX, and have since worked on neural operators and neural fields.</li>
+        <li><b>Customers.</b> Data science for projects in aerospace, automotive, semiconductor and medical.</li>
+        <li><b>Team.</b> Managed people, helped with hiring, and helped grow the company.</li>
+      </ul>
+      <div class="job"><div class="when mono">Jan – May 2022</div><div><h3>Research Intern, UCL</h3><p>Continued my MSc thesis work on reconstructing images from recorded brain activity with neural networks (GANs in PyTorch), and on how representations in the V1 visual cortex compare with those learned by artificial networks.</p></div></div>
+      <h2 class="label">Education</h2>
+      <div class="job"><div class="when mono">2020 – 2021</div><div><h3>MSc Computer Graphics, Vision and Imaging, UCL</h3><p>Distinction. Modules included machine learning for visual computing, inverse problems in imaging, and acquisition and processing of 3D geometry.</p></div></div>
+      <div class="job"><div class="when mono">2014 – 2019</div><div><h3>MEng Mechanical Engineering, Imperial College London</h3><p>2:1. Mathematics, statistics and computing alongside thermofluids, mechatronics and embedded C.</p></div></div>
+      <h2 class="label">Technologies</h2>
+      <dl class="tech">
+        <div><dt class="mono">Architectures</dt><dd>Neural operators, graph neural networks, geometric deep learning, neural fields, transformers, diffusion models, GANs, surrogate modelling</dd></div>
+        <div><dt class="mono">ML and research</dt><dd>PyTorch, PyTorch Geometric, scikit-learn, NumPy, Pandas, SciPy</dd></div>
+        <div><dt class="mono">MLOps</dt><dd>Docker, Kubernetes, Kubeflow, MLflow, Weights &amp; Biases</dd></div>
+        <div><dt class="mono">Data and 3D</dt><dd>PyVista, MeshLib, VTK, Ray, Dask, HDF5</dd></div>
+
+      </dl>
+      <h2 class="label">Projects</h2>
+      <div class="proj"><img src="/images/decoding-V1-representations.png" alt="" /><div><h3>Decoding V1 representations</h3><p>Reconstructed images seen by mice by decoding neuronal activity recorded from the primary visual cortex, using traditional ML and generative models (GANs). Thesis and code are private while I look to publish; available on request.</p></div></div>
+    </div>
+    <img class="portrait" src="/images/diljot-portrait.jpg" alt="Portrait of Diljot" width="2000" height="2000" loading="eager" decoding="async" />
+  </div>
+  </div>
+</Base>
+<style>
+  .body { max-width: 720px; } .body > p { margin: 0 0 22px; }
+  .body h2.label { margin: 40px 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); font-weight: 400; }
+  .job { display: grid; grid-template-columns: 180px 1fr; gap: 24px; margin-bottom: 24px; }
+  .job .when { font-size: 11px; padding-top: 6px; opacity: .75; }
+  .job h3 { margin: 0 0 6px; font-weight: 500; font-size: 20px; } .job p { margin: 0; font-size: 15px; }
+  .proj { display: grid; grid-template-columns: 180px 1fr; gap: 24px; margin-bottom: 28px; align-items: start; }
+  .proj img { border-radius: 10px; border: 1px solid var(--line); }
+  .proj h3 { margin: 0 0 6px; font-weight: 500; font-size: 20px; } .proj p { margin: 0; font-size: 15px; }
+  .proj a { color: var(--link); }
+  .about-wrap { position: relative; }
+  .portrait { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 0; background: #eee; grid-column: 1 / -1; order: -1; max-width: 300px; margin: 0 0 8px; }
+  @media (min-width: 1100px) {
+    /* the body runs right up to the photo (320px wide, 40px gap); prose keeps a readable measure */
+    .about-cols .body { max-width: none; padding-right: calc(320px + 40px); }
+    .about-cols .body > p { max-width: 46em; }
+    .about-cols .job p, .about-cols .proj p, .about-cols .hl li, .about-cols .tech dd { max-width: 40em; }
+  }
+  @media (min-width: 1100px) {
+    /* top edge lines up with the top of the "About" lettering */
+    .portrait { position: absolute; right: var(--gutter); top: calc(clamp(64px, 12vw, 168px) * .145); width: 320px; max-width: none; margin: 0; }
+  }
+  .hl { list-style: none; margin: -8px 0 28px 204px; padding: 0; display: grid; gap: 10px; font-size: 15px; line-height: 1.5; }
+  .hl li { padding-left: 14px; position: relative; } .hl li::before { content: ''; position: absolute; left: 0; top: .6em; width: 5px; height: 5px; background: #2177c7; }
+  .tech { margin: 0; display: grid; gap: 12px; } .tech > div { display: grid; grid-template-columns: 180px 1fr; gap: 24px; }
+  .tech dt { font-size: 11px; padding-top: 4px; opacity: .75; text-transform: uppercase; } .tech dd { margin: 0; font-size: 15px; }
+  @media (max-width: 640px) { .proj, .job, .tech > div { grid-template-columns: 1fr; gap: 8px; } .hl { margin-left: 0; } }
+</style>

@@ -1,0 +1,16 @@
+---
+interface Props { label?: string; solid?: boolean; }
+const { label, solid = false } = Astro.props;
+---
+<aside class:list={['callout', solid && 'solid']}>
+  {label && <p class="mono lab">[ {label} ]</p>}
+  <div class="cbody"><slot /></div>
+</aside>
+<style>
+  .callout { border: 1px solid var(--fg); border-radius: 18px; padding: 22px 26px; }
+  .callout.solid { background: var(--fg); color: var(--bg); border-color: transparent; }
+  .lab { margin: 0 0 8px; }
+  .cbody :global(p) { margin: 0; font-size: 16px; }
+  .cbody :global(p + p) { margin-top: 10px; }
+  .callout.solid :global(a) { color: var(--bg); }
+</style>

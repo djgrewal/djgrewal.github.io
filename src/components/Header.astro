@@ -1,0 +1,50 @@
+---
+import wordmark from "../assets/insaniyat-wordmark.svg?raw";
+import { NAV, SITE } from '../site';
+interface Props { sub?: string; mode?: 'sticky' | 'static' | 'overlay'; }
+const { sub, mode = 'sticky' } = Astro.props;
+const path = Astro.url.pathname;
+const current = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
+---
+<header id={mode === "static" ? "site-header" : undefined} class:list={['hdr', mode === 'static' && 'static', mode === 'overlay' && 'overlay']}>
+  <div class="hdr-bar">
+    <div class="hdr-left">
+      <a class="hdr-name" href="/" aria-label="diljot, home">
+        <span>{SITE.name}</span>
+        {sub && <><span class="div">|</span>{sub === "insaniyat" ? <span class="wordmark" set:html={wordmark} /> : <span class="sub">{sub}</span>}</>}
+      </a>
+      {sub === "insaniyat" && (
+        <div class="def" tabindex="0" aria-label="Definition of insāniyat">
+          <p class="def-l1"><b lang="ur-Latn">insāniyat</b><span class="ipa">/ɪn.sɑː.ni.jət/</span><i>n.</i></p>
+          <p class="def-l2">humaneness · decency · compassion</p>
+          <div class="def-card" role="note">
+            <p class="def-head"><b>insāniyat</b><span class="ipa">/ɪn.sɑː.ni.jət/</span><i>n.</i></p>
+            <dl class="def-scripts">
+              <div><dt dir="rtl" lang="ur">اردو</dt><dd dir="rtl" lang="ur">انسانیت</dd></div>
+              <div><dt lang="hi">हिन्दी</dt><dd lang="hi">इंसानियत</dd></div>
+              <div><dt lang="pa">ਪੰਜਾਬੀ</dt><dd lang="pa">ਇਨਸਾਨੀਅਤ</dd></div>
+              <div><dt dir="rtl" lang="pnb">پنجابی</dt><dd dir="rtl" lang="pnb">انسانیت</dd></div>
+            </dl>
+            <p class="def-senses">humaneness · decency · compassion<br />being human · kindness toward others · basic goodness</p>
+            <p class="def-theme">Insaniyat is the name for a broader theme on this blog: technology and ideas that improve the human experience.</p>
+            <p class="def-ety">from Arabic <span dir="rtl" lang="ar">إنسان</span> (<i>insān</i>), “human being”</p>
+          </div>
+        </div>
+      )}
+    </div>
+    <nav aria-label="Main">
+      {NAV.map((n) => <a href={n.href} aria-current={current(n.href) ? 'page' : undefined}>{n.label}</a>)}
+    </nav>
+    <button class="burger" aria-label="Open menu" aria-expanded="false" data-open-menu>Menu</button>
+  </div>
+</header>
+<div class="menu" data-menu role="dialog" aria-label="Menu">
+  <button data-close-menu>Close</button>
+  {NAV.map((n) => <a href={n.href}>{n.label}</a>)}
+</div>
+<script>
+  const menu = document.querySelector('[data-menu]');
+  document.querySelector('[data-open-menu]')?.addEventListener('click', () => menu?.classList.add('open'));
+  document.querySelector('[data-close-menu]')?.addEventListener('click', () => menu?.classList.remove('open'));
+  menu?.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => menu.classList.remove('open')));
+</script>

@@ -1,0 +1,13 @@
+---
+interface Props { value: string; }
+---
+<aside class="stat">
+  <p class="v">{Astro.props.value}</p>
+  <div class="t"><slot /></div>
+</aside>
+<style>
+  .stat { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: center; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 22px 0; }
+  .v { margin: 0; font-size: 96px; font-weight: 300; letter-spacing: -.04em; line-height: 1; color: var(--accent); }
+  .t :global(p) { margin: 0; font-size: 16px; }
+  @media (max-width: 560px) { .stat { grid-template-columns: 1fr; gap: 8px; } .v { font-size: 72px; } }
+</style>

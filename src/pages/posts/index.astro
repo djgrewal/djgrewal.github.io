@@ -1,0 +1,20 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import PostRows from '../../components/PostRows.astro';
+import { SITE } from '../../site';
+const posts = (await getCollection('posts', (p) => !p.data.draft)).sort((a, b) => +b.data.date - +a.data.date);
+---
+<Base title={SITE.postsLabel} header="band" description="Blog by Diljot: projects, essays and notes.">
+  <h1 class="page-title">{SITE.postsLabel}</h1>
+  <div class="list">
+    <div class="heads"><span class="label">Date</span><span class="label">Name</span></div>
+    <PostRows posts={posts} open />
+  </div>
+</Base>
+<style>
+  .list { padding: 0 var(--gutter); }
+  .heads { display: grid; grid-template-columns: 120px 1fr; padding: 4px 0 10px; }
+  .heads .label::before { content: '/ '; }
+  @media (max-width: 760px) { .heads { display: none; } }
+</style>

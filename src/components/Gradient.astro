@@ -1,0 +1,379 @@
+---
+// Full-screen gradient background, fixed behind the page. The page content sits in front of it.
+// CSS below is the static fallback (no JS / reduced motion). The script animates the blobs:
+// each one drifts slowly on its own and leans toward the mouse.
+interface Props { band?: boolean; }   // band: a short strip behind a page header instead of the full-screen background
+const { band = false } = Astro.props;
+---
+<section class:list={['grad', band && 'band']} data-hero data-grad>
+  <canvas class="fluid" data-fluid aria-hidden="true"></canvas>
+  <canvas class="grain" data-grain aria-hidden="true"></canvas>
+</section>
+
+<style>
+  .grad {
+    position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+    background:
+      radial-gradient(60% 55% at 6% 8%, #dbf7fb 0%, transparent 70%),
+      radial-gradient(40% 45% at 34% 6%, #e8dc97 0%, transparent 70%),
+      radial-gradient(45% 55% at 100% 0%, #97d3e2 0%, transparent 70%),
+      radial-gradient(55% 60% at 98% 70%, #ffa167 0%, transparent 72%),
+      radial-gradient(45% 40% at 62% 108%, #ad84ea 0%, transparent 70%),
+      radial-gradient(40% 50% at 0% 95%, #97dbe2 0%, transparent 70%),
+      radial-gradient(50% 50% at 55% 40%, #e297ae 0%, transparent 75%),
+      #debd92;
+  }
+  /* The strip fills exactly the box the solid header bar used to (same margin as .hdr padding). */
+  .grad.band { position: absolute; inset: 10px 16px; z-index: 0; }
+  @media (max-width: 760px) { .grad.band { inset: 8px 10px; } }
+  .fluid { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  /* Film grain: one static noise image at full physical resolution (drawn once by the script below).
+     Strength is --grain (0 to 1). It never changes from frame to frame. */
+  .grad { --grain: .5; }
+  .grain { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; mix-blend-mode: overlay; opacity: var(--grain); }
+</style>
+
+<script>
+  const hero = document.querySelector<HTMLElement>('[data-grad]')!;
+
+  // blob: colour, size (rx, ry in %), resting position (bx, by in %), drift amplitude (ax, ay in %),
+  // drift speed, phase, and how strongly it leans toward the mouse (pull 0..1), fade-out stop.
+  const blobs = [
+    { c: '#dbf7fb', rx: 60, ry: 55, bx: 6,   by: 8,   ax: 9,  ay: 8,  sp: 0.11, ph: 0.0, pull: 0.20, st: 70 },
+    { c: '#e8dc97', rx: 40, ry: 45, bx: 34,  by: 6,   ax: 12, ay: 8,  sp: 0.09, ph: 1.3, pull: 0.28, st: 70 },
+    { c: '#97d3e2', rx: 45, ry: 55, bx: 100, by: 0,   ax: 8,  ay: 10, sp: 0.13, ph: 2.1, pull: 0.18, st: 70 },
+    { c: '#ffa167', rx: 55, ry: 60, bx: 98,  by: 70,  ax: 8,  ay: 12, sp: 0.08, ph: 3.4, pull: 0.30, st: 72 },
+    { c: '#ad84ea', rx: 45, ry: 40, bx: 62,  by: 108, ax: 14, ay: 8,  sp: 0.12, ph: 4.2, pull: 0.34, st: 70 },
+    { c: '#97dbe2', rx: 40, ry: 50, bx: 0,   by: 95,  ax: 8,  ay: 10, sp: 0.10, ph: 5.0, pull: 0.22, st: 70 },
+    { c: '#e297ae', rx: 50, ry: 50, bx: 55,  by: 40,  ax: 14, ay: 14, sp: 0.07, ph: 0.7, pull: 0.40, st: 75 },
+  ];
+  const base = '#debd92';
+  const MOUSE = 1.3;      // fallback only: how far blobs chase the pointer
+  const EASE = 0.07;      // fallback only: how quickly they catch up
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-fluid]')!;
+
+  // ---------- Film grain: static, one pixel per physical screen pixel, no repeating tile ----------
+  const GRAIN_STRENGTH = 1.0;   // spread of the noise around mid grey; --grain in the CSS scales how visible it is
+  const MAX_GRAIN_PIXELS = 7e6; // cap for very large screens
+  const grain = document.querySelector<HTMLCanvasElement>('[data-grain]')!;
+  const drawGrain = () => {
+    const cssW = hero.clientWidth, cssH = hero.clientHeight;
+    const k = Math.min(devicePixelRatio || 1, Math.sqrt(MAX_GRAIN_PIXELS / (cssW * cssH)));
+    const w = Math.max(1, Math.round(cssW * k)), h = Math.max(1, Math.round(cssH * k));
+    grain.width = w; grain.height = h;
+    const ctx = grain.getContext('2d');
+    if (!ctx) return;
+    const img = ctx.createImageData(w, h);
+    const px = new Uint32Array(img.data.buffer);
+    let r = (Math.random() * 0xffffffff) >>> 0 || 1;                 // xorshift32: fast, no visible pattern
+    for (let i = 0; i < px.length; i++) {
+      r ^= r << 13; r ^= r >>> 17; r ^= r << 5;
+      // average of three uniform bytes: a bell-shaped spread, like real grain, around mid grey
+      const m = (((r & 255) + ((r >>> 8) & 255) + ((r >>> 16) & 255)) / 3 - 127.5) * GRAIN_STRENGTH;
+      const v = Math.max(0, Math.min(255, 128 + m)) | 0;
+      px[i] = (255 << 24) | (v << 16) | (v << 8) | v;
+    }
+    ctx.putImageData(img, 0, 0);
+  };
+  drawGrain();
+  let grainW = hero.clientWidth, grainTimer = 0;
+  addEventListener('resize', () => {                                  // only a width change needs a new image (not the mobile URL bar)
+    clearTimeout(grainTimer);
+    grainTimer = window.setTimeout(() => { if (hero.clientWidth !== grainW) { grainW = hero.clientWidth; drawGrain(); } }, 200);
+  });
+
+  // ---------- Fluid version (WebGL2) ----------
+  // A tiny flow field (about 96 pixels wide) is dragged along by the pointer. It also stores how far the
+  // gradient has been pushed. Each screen pixel reads the drifting gradient at its pushed position, so
+  // strokes smear and swirl the colours, then ease back to rest. There is no colour texture to keep in sync,
+  // which keeps it cheap and flicker-free. Output is drawn a bit below screen size and scaled up (it is soft anyway).
+  // Trail detail follows pointer speed: slow movement draws a tight, crisp trail; fast movement draws a broad, soft one
+  // (which also hides the coarse flow grid). Each pair is [slow, fast].
+  const SPLAT_RADIUS: [number, number] = [0.07, 0.19];   // size of the push, as a fraction of the hero height
+  const DISP_BLUR_RANGE: [number, number] = [4, 18];     // how much the push is softened as it moves (per second)
+  const FAST_SPEED = 2.5;      // pointer speed (screen widths per second) at which the trail is fully broad
+  const SPEED_EASE = 12;       // how quickly the trail detail follows speed changes (per second)
+  const SPLAT_GRAB = 0.4;      // how firmly the flow grabs the pointer's motion (0..1 per frame)
+  const GAIN = 1.6;            // how far the colours are carried by the flow
+  const VEL_DAMP = 2.0;        // how quickly the flow dies down (per second)
+  const DISP_DECAY = 0.6;      // how quickly pushed colours return to rest (per second)
+  const AA_THRESHOLD = 0.0006; // where the picture changes faster than this per pixel, take 4 samples instead of 1
+  const SIM_W = 192;           // flow field width in pixels
+  const BEND = 0.05;            // how strongly the background bends around the letters (lens effect)
+  const LENS_BLUR = 10;        // smoothness of the lens field, in mask pixels (larger = broader, smoother bend)
+  const REPEL = 0.5;           // how firmly moving flow is pushed away from the letters, ahead of the edge
+  const MASK_W = 512;          // width of the letter-shape mask the flow must go around
+  const MASK_BLUR = 2;         // softening of the mask edge, in mask pixels (gives smooth edge directions; keep small so thin strokes stay solid)
+  const RENDER_SCALE = 1.5;    // draw the gradient at 1/1.5 of CSS size (raise for cheaper, lower for sharper)
+
+  function startFluid(): boolean {
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'low-power' });
+    if (!gl || !gl.getExtension('EXT_color_buffer_float')) return false;
+    const hex = (c: string) => { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((x) => (x / 255).toFixed(4)).join(','); };
+    const f = (x: number) => x.toFixed(4);
+    const layers = blobs.map((b) => `{ vec2 p = vec2(${f(b.bx)} + sin(t*${f(b.sp)}*6.2831853 + ${f(b.ph)})*${f(b.ax)}, ${f(b.by)} + cos(t*${f(b.sp)}*6.2831853*0.8 + ${f(b.ph)})*${f(b.ay)}) / 100.;
+      float d = length((uv - p) / (vec2(${f(b.rx)}, ${f(b.ry)}) / 100.)); col = mix(col, vec3(${hex(b.c)}), clamp(1. - d / (${f(b.st)} / 100.), 0., 1.)); }`).reverse().join('\n');
+    const baseGLSL = `vec3 baseCol(vec2 uv, float t) { vec3 col = vec3(${hex(base)});\n${layers}\n return col; }`;
+
+    const vs = `#version 300 es
+      out vec2 vUv;
+      void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vUv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+    const head = '#version 300 es\nprecision highp float;\nin vec2 vUv;\nout vec4 o;\n';
+    // sim texture: rg = flow velocity (uv/s), ba = how far the gradient has been carried (uv)
+    const fsSim = head + `uniform sampler2D uS; uniform float uRepel; uniform float uDt, uVelDamp, uDispDecay, uDispBlur, uGain, uAspect, uRadius, uGrab; uniform vec2 uTexel; uniform sampler2D uMask; uniform vec2 uMaskTexel; uniform vec2 uA, uB, uPv;   // uA to uB: the path the pointer travelled since the last frame
+      float M(vec2 uv) { return textureLod(uMask, uv, 0.0).r; }
+      float Mw(vec2 uv) { return textureLod(uMask, uv, 2.0).r; }   // wide, blurred copy: lets flow react before it reaches the edge            // 1 inside the letters, 0 outside, soft at the edges
+      void main() {
+        // The name is a barrier: find how deep we are in a letter (m) and which way is into it (nIn).
+        float m = M(vUv);
+        vec2 e = uMaskTexel * 3.0;
+        vec2 grad = vec2(M(vUv + vec2(e.x, 0.0)) - M(vUv - vec2(e.x, 0.0)), M(vUv + vec2(0.0, e.y)) - M(vUv - vec2(0.0, e.y)));
+        float gLen = length(grad);
+        vec2 nIn = gLen > 1e-4 ? grad / gLen : vec2(0.0);
+        float near = smoothstep(0.02, 0.4, m);                         // close to a letter
+        float solid = smoothstep(0.35, 0.65, m);
+        vec2 ew = uMaskTexel * 8.0;
+        vec2 gw = vec2(Mw(vUv + vec2(ew.x, 0.0)) - Mw(vUv - vec2(ew.x, 0.0)), Mw(vUv + vec2(0.0, ew.y)) - Mw(vUv - vec2(0.0, ew.y)));
+        float gwl = length(gw);
+        vec2 nW = gwl > 1e-4 ? gw / gwl : vec2(0.0);
+        float nearW = smoothstep(0.01, 0.3, Mw(vUv)) * (1.0 - solid);                        // inside a letter
+        vec4 s = texture(uS, vUv);
+        vec4 a = texture(uS, vUv - s.xy * uDt);                       // carry everything along the flow
+        vec2 vel = a.xy * exp(-uVelDamp * uDt);
+        // distance to the whole path (a capsule), not just the end point, so fast strokes stay continuous
+        vec2 pa = (vUv - uA) * vec2(uAspect, 1.0), ba = (uB - uA) * vec2(uAspect, 1.0);
+        float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-8), 0.0, 1.0);
+        vec2 d = pa - ba * h;
+        float g = exp(-dot(d, d) / (uRadius * uRadius));
+        vel = mix(vel, uPv, g * (1.0 - solid) * uGrab * step(0.0001, dot(uPv, uPv)));  // the pointer drags the flow with it, but not through a letter
+        vel -= nIn * max(dot(vel, nIn), 0.0) * near;
+        vel -= nW * (max(dot(vel, nW), 0.0) * 0.8 + length(vel) * uRepel) * nearW;     // moving flow is pushed around the letters before it touches them                  // slip: flow cannot head into a letter, so it slides along the edge instead
+        vel *= 1.0 - solid;                                           // no flow inside a letter
+        vec2 nb = (texture(uS, vUv - s.xy * uDt + vec2(uTexel.x, 0.0)).zw + texture(uS, vUv - s.xy * uDt - vec2(uTexel.x, 0.0)).zw
+                 + texture(uS, vUv - s.xy * uDt + vec2(0.0, uTexel.y)).zw + texture(uS, vUv - s.xy * uDt - vec2(0.0, uTexel.y)).zw) * 0.25;
+        vec2 soft = mix(a.zw, nb, 1.0 - exp(-uDispBlur * uDt));            // a little diffusion softens sharp fronts
+        vec2 disp = (soft * exp(-uDispDecay * uDt) + vel * uDt * uGain) * (1.0 - solid);   // nothing is carried through a letter
+        o = vec4(vel, disp);
+      }`;
+    const fsShow = head + baseGLSL + `
+      uniform sampler2D uS, uLens; uniform float uTime, uAA, uBend; uniform vec2 uPix, uOff, uSize;   // uOff, uSize: where this element sits in the viewport (0..1, y-up)
+      // Bilinear sampling with a smoothstep on the fraction: continuous slope, so no visible creases between flow-field texels.
+      vec4 smoothTex(sampler2D t, vec2 uv) {
+        vec2 sz = vec2(textureSize(t, 0)); vec2 p = uv * sz - 0.5; vec2 i = floor(p); vec2 fr = p - i;
+        fr = fr * fr * (3.0 - 2.0 * fr);
+        return texture(t, (i + fr + 0.5) / sz);
+      }
+      void main() {
+        // This element may be only a strip of the page: look up the full-page picture at its own position, so it is a crop of the background.
+        vec2 gUv = uOff + vUv * uSize;
+        // The flow field uses y-up coordinates (the same as the texture); the gradient is defined y-down.
+        vec2 disp = smoothTex(uS, gUv).zw * vec2(1.0, -1.0);
+        vec2 uvd = vec2(gUv.x, 1.0 - gUv.y);
+        // The letters bend the background around them like a lens, and glow faintly along their edges.
+        vec2 mg = texture(uLens, gUv).rg;                         // pre-smoothed direction towards the letters (y-up)
+        vec2 lens = mg * vec2(1.0, -1.0) * uBend;
+        vec3 col = baseCol(uvd - disp - lens, uTime);
+        // Anti-aliasing: where the warped picture changes quickly from pixel to pixel, average 4 sub-pixel samples.
+        float busy = length(fwidth(uvd - disp - lens));
+        if (busy > uAA) {
+          vec2 px = uPix; vec3 sum = col;
+          vec2 o1 = vec2( 0.125,  0.375) * px, o2 = vec2(-0.125, -0.375) * px, o3 = vec2( 0.375, -0.125) * px, o4 = vec2(-0.375,  0.125) * px;
+          sum  = baseCol(uvd + o1 - smoothTex(uS, gUv + vec2(o1.x, -o1.y)).zw * vec2(1.0, -1.0) - lens, uTime);
+          sum += baseCol(uvd + o2 - smoothTex(uS, gUv + vec2(o2.x, -o2.y)).zw * vec2(1.0, -1.0) - lens, uTime);
+          sum += baseCol(uvd + o3 - smoothTex(uS, gUv + vec2(o3.x, -o3.y)).zw * vec2(1.0, -1.0) - lens, uTime);
+          sum += baseCol(uvd + o4 - smoothTex(uS, gUv + vec2(o4.x, -o4.y)).zw * vec2(1.0, -1.0) - lens, uTime);
+          col = sum * 0.25;
+        }
+        // Tiny noise (about one 8-bit step) hides colour banding in the soft gradient.
+        float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        o = vec4(col + (n - 0.5) / 255.0, 1.0);
+      }`;
+
+    const compile = (type: number, src: string) => { const sh = gl.createShader(type)!; gl.shaderSource(sh, src); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { console.warn(gl.getShaderInfoLog(sh)); return null; } return sh; };
+    const program = (fs: string) => {
+      const a = compile(gl.VERTEX_SHADER, vs), b = compile(gl.FRAGMENT_SHADER, fs); if (!a || !b) return null;
+      const p = gl.createProgram()!; gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.warn(gl.getProgramInfoLog(p)); return null; }
+      const u: Record<string, WebGLUniformLocation | null> = {};
+      const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i)!.name; u[name] = gl.getUniformLocation(p, name); }
+      return { p, u };
+    };
+    const pSim = program(fsSim), pShow = program(fsShow);
+    if (!pSim || !pShow) return false;
+    gl.bindVertexArray(gl.createVertexArray());
+
+    type Target = { tex: WebGLTexture; fbo: WebGLFramebuffer };
+    const mkTarget = (w: number, h: number): Target | null => {
+      const tex = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const fbo = gl.createFramebuffer()!; gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE ? { tex, fbo } : null;
+    };
+    // Letter mask: the heading's own text, drawn with the same font, size and position, softened, as a one-channel texture.
+    const maskTex = gl.createTexture()!;
+    let mw = 1, mh = 1;
+    gl.bindTexture(gl.TEXTURE_2D, maskTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([0]));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const lensTex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, lensTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, 1, 1, 0, gl.RG, gl.FLOAT, new Float32Array([0, 0]));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const boxBlur = (src: Uint8Array | Float32Array, w: number, h: number, r: number) => {   // separable box blur (run twice for a smooth falloff)
+      const tmp = new (src.constructor as any)(w * h) as typeof src, n = 2 * r + 1;
+      for (let y = 0; y < h; y++) {
+        let acc = 0; const row = y * w;
+        for (let i = -r; i <= r; i++) acc += src[row + Math.min(w - 1, Math.max(0, i))];
+        for (let x = 0; x < w; x++) {
+          tmp[row + x] = acc / n;
+          acc += src[row + Math.min(w - 1, x + r + 1)] - src[row + Math.max(0, x - r)];
+        }
+      }
+      for (let x = 0; x < w; x++) {
+        let acc = 0;
+        for (let i = -r; i <= r; i++) acc += tmp[Math.min(h - 1, Math.max(0, i)) * w + x];
+        for (let y = 0; y < h; y++) {
+          src[y * w + x] = acc / n;
+          acc += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x];
+        }
+      }
+    };
+    const buildMask = () => {
+      const h1 = hero.querySelector('h1');
+      const W = hero.clientWidth, H = hero.clientHeight;
+      if (!h1 || !W || !H) return;
+      const k = MASK_W / W, w = MASK_W, h = Math.max(16, Math.round(H * k));
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const x = c.getContext('2d', { willReadFrequently: true }); if (!x) return;
+      const cs = getComputedStyle(h1), fs = parseFloat(cs.fontSize), ls = parseFloat(cs.letterSpacing) || 0, lh = parseFloat(cs.lineHeight) || fs;
+      const hr = hero.getBoundingClientRect(), r = h1.getBoundingClientRect();
+      x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff';
+      x.font = `${cs.fontWeight} ${fs * k}px ${cs.fontFamily}`; x.textBaseline = 'alphabetic'; x.textAlign = 'left';
+      const text = h1.textContent || '';
+      const tm = x.measureText(text);
+      const asc = tm.fontBoundingBoxAscent ?? fs * k * 0.95, desc = tm.fontBoundingBoxDescent ?? fs * k * 0.25;
+      const baseline = (r.top - hr.top) * k + (lh * k - (asc + desc)) / 2 + asc;   // where the line box puts the baseline
+      const x0 = (r.left - hr.left) * k;
+      if ('letterSpacing' in x) { (x as any).letterSpacing = `${ls * k}px`; x.fillText(text, x0, baseline); }
+      else { let cx = x0; for (const ch of text) { x.fillText(ch, cx, baseline); cx += x.measureText(ch).width + ls * k; } }
+      const rgba = x.getImageData(0, 0, w, h).data;
+      const g = new Uint8Array(w * h); for (let i = 0; i < g.length; i++) g[i] = rgba[i * 4];
+      // Lens field: blur the letters a lot (in floats, so there are no steps), then take its slope.
+      // The result is smooth everywhere, so bending by it never shows blocks, however strong the bend.
+      const f = new Float32Array(w * h); for (let i = 0; i < f.length; i++) f[i] = g[i] / 255;
+      for (let pass = 0; pass < 3; pass++) boxBlur(f, w, h, LENS_BLUR);
+      const lens = new Float32Array(w * h * 2); let top = 1e-6;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const xl = Math.max(0, x - 3), xr = Math.min(w - 1, x + 3), yu = Math.max(0, y - 3), yd = Math.min(h - 1, y + 3);
+        const gx = f[y * w + xr] - f[y * w + xl], gy = f[y * w + x] * 0 + (f[yu * w + x] - f[yd * w + x]);   // y-up: up is smaller row number
+        const o = ((h - 1 - y) * w + x) * 2; lens[o] = gx; lens[o + 1] = gy; top = Math.max(top, Math.hypot(gx, gy));
+      }
+      for (let i = 0; i < lens.length; i++) lens[i] *= 0.4 / top;        // strongest slope is always 0.4, so BEND means the same at any size
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, lensTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, w, h, 0, gl.RG, gl.FLOAT, lens);
+      gl.activeTexture(gl.TEXTURE0);
+      boxBlur(g, w, h, MASK_BLUR); boxBlur(g, w, h, MASK_BLUR);
+      const up = new Uint8Array(w * h);                               // flip rows: the textures are y-up, canvases are y-down
+      for (let y = 0; y < h; y++) up.set(g.subarray(y * w, (y + 1) * w), (h - 1 - y) * w);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, maskTex);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, up);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.activeTexture(gl.TEXTURE0);
+      mw = w; mh = h;
+    };
+    let sim: Target[] = [], cw = 0, ch = 0, sw = SIM_W, sh = 54;
+    const build = () => {
+      cw = Math.max(64, Math.ceil(canvas.clientWidth / RENDER_SCALE)); ch = Math.max(64, Math.ceil(canvas.clientHeight / RENDER_SCALE));
+      canvas.width = cw; canvas.height = ch;
+      sw = SIM_W; sh = Math.max(16, Math.round(SIM_W * innerHeight / Math.max(1, innerWidth)));   // the flow field always covers the whole viewport
+      const t = [mkTarget(sw, sh), mkTarget(sw, sh)];
+      if (t.some((x) => !x)) return false;
+      sim = t as Target[]; return true;
+    };
+    if (!build()) return false;
+    buildMask();
+    document.fonts.ready.then(buildMask);                              // the name's font must be loaded before its shape is measured
+    let rt: ReturnType<typeof setTimeout>;
+    addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { build(); buildMask(); }, 150); });
+
+    let px = 0.5, py = 0.5, ppx = 0.5, ppy = 0.5, mvx = 0, mvy = 0, seen = false, lastMove = -1e9;
+    addEventListener('pointermove', (e) => {
+      const r = hero.getBoundingClientRect();
+      // Only react while the pointer is over this element (the whole page for the home background, just the header strip elsewhere).
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { seen = false; return; }
+      const x = e.clientX / innerWidth, y = e.clientY / innerHeight;
+      if (seen) { mvx += x - px; mvy += y - py; lastMove = performance.now(); } else { ppx = x; ppy = y; }
+      px = x; py = y; seen = true;
+    }, { passive: true });
+
+    const bind = (t: Target, loc: WebGLUniformLocation | null) => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.tex); gl.uniform1i(loc, 0); };
+    let last = performance.now(), speedK = 0;
+    const frame = (now: number) => {
+      requestAnimationFrame(frame);
+      if (document.hidden) { last = now; return; }
+      const active = now - lastMove < 2500;
+      if (!active && now - last < 32) return;                      // idle: only the slow drift, so 30 fps is plenty
+      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
+      // how fast is the pointer moving? (smoothed, 0 = still, 1 = FAST_SPEED or more)
+      const speed = Math.hypot(mvx, mvy) / dt;
+      speedK += (Math.min(1, speed / FAST_SPEED) - speedK) * (1 - Math.exp(-SPEED_EASE * dt));
+      const radius = (SPLAT_RADIUS[0] + (SPLAT_RADIUS[1] - SPLAT_RADIUS[0]) * speedK);
+      const blur = DISP_BLUR_RANGE[0] + (DISP_BLUR_RANGE[1] - DISP_BLUR_RANGE[0]) * speedK;
+      // 1. update the tiny flow field
+      gl.useProgram(pSim.p); bind(sim[0], pSim.u.uS);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, maskTex); gl.uniform1i(pSim.u.uMask, 1); gl.uniform1f(pSim.u.uRepel, REPEL); gl.uniform2f(pSim.u.uMaskTexel, 1 / mw, 1 / mh); gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1f(pSim.u.uDt, dt); gl.uniform1f(pSim.u.uVelDamp, VEL_DAMP); gl.uniform1f(pSim.u.uDispDecay, DISP_DECAY); gl.uniform1f(pSim.u.uDispBlur, blur); gl.uniform2f(pSim.u.uTexel, 1 / sw, 1 / sh);
+      gl.uniform1f(pSim.u.uGain, GAIN); gl.uniform1f(pSim.u.uAspect, innerWidth / innerHeight); gl.uniform1f(pSim.u.uRadius, radius); gl.uniform1f(pSim.u.uGrab, SPLAT_GRAB);
+      gl.uniform2f(pSim.u.uA, ppx, 1 - ppy); gl.uniform2f(pSim.u.uB, px, 1 - py);   // y-up, to match the texture
+      ppx = px; ppy = py;
+      const cap = (v: number) => Math.max(-6, Math.min(6, v));
+      gl.uniform2f(pSim.u.uPv, cap(mvx / dt), cap(-mvy / dt));
+      mvx = 0; mvy = 0;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, sim[1].fbo); gl.viewport(0, 0, sw, sh); gl.drawArrays(gl.TRIANGLES, 0, 3); sim.reverse();
+      // 2. draw the gradient, read at its pushed position
+      gl.useProgram(pShow.p); bind(sim[0], pShow.u.uS);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, maskTex); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, lensTex); gl.uniform1i(pShow.u.uLens, 2); gl.uniform1f(pShow.u.uBend, BEND); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(pShow.u.uTime, now / 1000); gl.uniform1f(pShow.u.uAA, AA_THRESHOLD); const hr = hero.getBoundingClientRect(), sx = hr.width / innerWidth, sy = hr.height / innerHeight;
+      gl.uniform2f(pShow.u.uPix, sx / cw, sy / ch); gl.uniform2f(pShow.u.uSize, sx, sy); gl.uniform2f(pShow.u.uOff, hr.left / innerWidth, 1 - hr.bottom / innerHeight);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cw, ch); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+    requestAnimationFrame(frame);
+    return true;
+  }
+
+  // ---------- Fallback (no WebGL2): soft drifting blobs that lean toward the pointer ----------
+  function startFallback() {
+    canvas.remove();
+    let mx = 0.5, my = 0.5, sx = 0.5, sy = 0.5;
+    addEventListener('pointermove', (e) => { mx = e.clientX / innerWidth; my = e.clientY / innerHeight; }, { passive: true });
+    const frame = (t: number) => {
+      if (!document.hidden) {
+        const s = t / 1000;
+        sx += (mx - sx) * EASE; sy += (my - sy) * EASE;
+        const layers = blobs.map((b) => {
+          const x = b.bx + Math.sin(s * b.sp * 2 * Math.PI + b.ph) * b.ax + (sx * 100 - b.bx) * b.pull * MOUSE;
+          const y = b.by + Math.cos(s * b.sp * 2 * Math.PI * 0.8 + b.ph) * b.ay + (sy * 100 - b.by) * b.pull * MOUSE;
+          return `radial-gradient(${b.rx}% ${b.ry}% at ${x.toFixed(2)}% ${y.toFixed(2)}%, ${b.c} 0%, transparent ${b.st}%)`;
+        });
+        hero.style.background = `${layers.join(',')},${base}`;
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
+  if (still) canvas.remove();
+  else {
+    let ok = false;
+    try { ok = startFluid(); } catch (e) { console.warn(e); }
+    if (!ok) startFallback();
+  }
+</script>
